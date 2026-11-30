@@ -21,8 +21,8 @@ const HON_FIXO = (quando = "devidos no ato da contratação") => ({
 
 const HON_LIMINAR = {
   etapas: [
-    { titulo: "1ª Etapa – Honorários iniciais", valor: "4000", quando: "devidos no ato da contratação, para análise documental, elaboração da estratégia jurídica, ajuizamento e acompanhamento da ação" },
-    { titulo: "2ª Etapa – Deferimento da tutela antecipada", valor: "4000", quando: "devidos quando houver o deferimento da tutela antecipada que assegure o tratamento pleiteado, ainda que parcialmente" },
+    { titulo: "1ª Etapa – Honorários iniciais", valor: "", quando: "devidos no ato da contratação, para análise documental, elaboração da estratégia jurídica, ajuizamento e acompanhamento da ação" },
+    { titulo: "2ª Etapa – Deferimento da tutela antecipada", valor: "", quando: "devidos quando houver o deferimento da tutela antecipada que assegure o tratamento pleiteado, ainda que parcialmente" },
   ],
   exito: {
     ativo: true, pct: 30,
