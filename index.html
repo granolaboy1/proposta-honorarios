@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Proposta de Honorários · Marchetti &amp; Miranda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/logo.png">
+</head>
+<body>
+<header class="topo">
+  <img src="assets/logo.png" alt="Marchetti & Miranda Advogados Associados" class="topo-logo">
+  <span class="topo-t">Gerador de proposta de honorários</span>
+</header>
+
+<main class="app">
+  <section class="painel">
+    <div class="bloco">
+      <h2><span class="n">1</span> Cliente</h2>
+      <label class="campo">Nome do(s) cliente(s)
+        <input id="nome" type="text" placeholder="Ex.: Emerson e Karine" autocomplete="off">
+      </label>
+      <div class="linha">
+        <label class="campo">Saudação
+          <select id="saudacao">
+            <option value="auto">Automática</option>
+            <option>Prezada</option><option>Prezado</option>
+            <option>Prezados</option><option>Prezadas</option>
+          </select>
+        </label>
+        <label class="campo">Data da proposta
+          <input id="data" type="date">
+        </label>
+      </div>
+    </div>
+
+    <div class="bloco">
+      <h2><span class="n">2</span> Serviço</h2>
+      <div class="linha add">
+        <select id="novoServico"></select>
+        <button id="btnAdd" class="btn sec" type="button">+ Adicionar</button>
+      </div>
+      <p class="dica">Dá para colocar mais de um serviço na mesma proposta. Cada um aparece com sua descrição e seus honorários.</p>
+      <div id="listaServicos"></div>
+    </div>
+
+    <details class="bloco">
+      <summary><span class="n">3</span> Ajustes opcionais</summary>
+      <label class="campo">Parágrafo de abertura da descrição (deixe em branco para o texto automático)
+        <textarea id="abertura" rows="4" placeholder="A presente proposta tem por objeto…"></textarea>
+      </label>
+    </details>
+
+    <div class="acoes">
+      <button id="btnPdf" class="btn pri" type="button">Gerar PDF</button>
+      <span id="status" class="status"></span>
+    </div>
+  </section>
+
+  <section class="previa">
+    <div class="previa-topo">Prévia <span id="nPag"></span></div>
+    <div id="paginas"></div>
+  </section>
+</main>
+
+<div id="palco" aria-hidden="true"></div>
+
+<template id="tplServico">
+  <article class="servico">
+    <div class="sv-topo">
+      <span class="sv-num"></span>
+      <input class="sv-titulo" data-k="titulo" placeholder="Nome do serviço (ex.: Ação de Regulamentação de Guarda)">
+      <button class="ico" data-acao="subir" title="Subir" type="button">↑</button>
+      <button class="ico" data-acao="remover" title="Remover" type="button">✕</button>
+    </div>
+
+    <label class="campo">Descrição dos serviços
+      <textarea data-k="descricao" rows="8"></textarea>
+      <small>Linha em branco = novo parágrafo · linha começando com "- " = tópico</small>
+    </label>
+
+    <details class="ia">
+      <summary>Precisa de outra descrição? Peça ao ChatGPT</summary>
+      <label class="campo">Detalhes do caso (vão só no pedido para a IA, não no PDF)
+        <textarea data-k="detalhes" rows="3" placeholder="Ex.: mãe cria os filhos sozinha desde sempre, pai nunca participou, ela mora em Pernambuco…"></textarea>
+      </label>
+      <button class="btn sec" data-acao="ia" type="button">Copiar pedido e abrir o ChatGPT</button>
+      <small>Cole (Ctrl+V) no ChatGPT, copie a resposta e cole no campo Descrição acima.</small>
+    </details>
+
+    <label class="campo">Complemento da frase de abertura
+      <input data-k="objeto" placeholder="ex.: na regulamentação judicial da guarda dos filhos">
+      <small>Completa: "…defesa dos interesses de NOME, <b>complemento</b>, conforme descrito a seguir."</small>
+    </label>
+
+    <h3>Honorários</h3>
+    <div class="etapas"></div>
+    <button class="btn link" data-acao="addEtapa" type="button">+ adicionar etapa</button>
+
+    <div class="exito">
+      <label class="chk"><input type="checkbox" data-k="exito.ativo"> Honorários de êxito</label>
+      <div class="exito-campos">
+        <div class="linha">
+          <label class="campo curto">Percentual
+            <span class="sufixo"><input type="number" min="1" max="100" data-k="exito.pct"><i>%</i></span>
+          </label>
+          <label class="campo">Sobre o quê
+            <input data-k="exito.base">
+          </label>
+        </div>
+        <label class="campo">Tópicos (um por linha, opcional)
+          <textarea data-k="exito.itens" rows="2"></textarea>
+        </label>
+      </div>
+    </div>
+
+    <div class="linha">
+      <label class="campo">Forma de pagamento
+        <select data-k="pagamento.tipo">
+          <option value="pix_cartao">À vista no PIX ou parcelado no cartão</option>
+          <option value="cartao">Parcelado no cartão de crédito</option>
+          <option value="mensal">Parcelas mensais (PIX ou boleto)</option>
+          <option value="avista">À vista (PIX ou transferência)</option>
+          <option value="personalizado">Escrever do meu jeito</option>
+        </select>
+      </label>
+      <label class="campo curto parc">Até quantas vezes
+        <input type="number" min="1" max="36" data-k="pagamento.parcelas">
+      </label>
+    </div>
+    <label class="campo pag-texto">Condições de pagamento (texto livre)
+      <textarea data-k="pagamento.texto" rows="2" placeholder="ex.: entrada de R$ 1.000,00 no ato da contratação e saldo em 5 parcelas mensais via PIX."></textarea>
+    </label>
+  </article>
+</template>
+
+<template id="tplEtapa">
+  <div class="etapa">
+    <div class="linha">
+      <label class="campo">Etapa
+        <input data-e="titulo">
+      </label>
+      <label class="campo curto">Valor (R$)
+        <input data-e="valor" inputmode="decimal" placeholder="0,00">
+      </label>
+      <button class="ico" data-acao="remEtapa" title="Remover etapa" type="button">✕</button>
+    </div>
+    <label class="campo">Quando é devido
+      <input data-e="quando">
+    </label>
+    <small class="extenso"></small>
+  </div>
+</template>
+
+<script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="servicos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
