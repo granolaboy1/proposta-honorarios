@@ -109,7 +109,7 @@ function novoServico(id) {
     objeto: sv.objeto,
     descricao: sv.descricao,
     detalhes: "",
-    honorarios: sv.honorarios,
+    honorarios: { ...sv.honorarios, pagamento: { entrada: "", meio: "pix_boleto", venc: "30", dia: "", ...sv.honorarios.pagamento } },
   };
 }
 
@@ -160,8 +160,43 @@ function etapasValidas(h) {
   return (h.etapas || []).map((e) => ({ ...e, v: parseValor(e.valor) })).filter((e) => e.v > 0);
 }
 
-function textoPagamento(h, nEtapas) {
+const MEIOS = { pix_boleto: "via PIX ou boleto bancário", pix: "via PIX", boleto: "por boleto bancário", cartao: "no cartão de crédito", transferencia: "por transferência bancária" };
+// Calcula entrada + parcelas sobre um valor. Devolve null se não fizer sentido.
+function calcParcelas(total, p) {
+  const N = Math.max(1, parseInt(p.parcelas, 10) || 1);
+  const entrada = p.tipo === "parcelado" ? parseValor(p.entrada) : 0;
+  if (!(total > 0) || entrada >= total) return null;
+  const saldo = Math.round((total - entrada) * 100);
+  const base = Math.floor(saldo / N), resto = saldo - base * N;
+  return { N, entrada, saldo: saldo / 100, parcela: base / 100, ultima: (base + resto) / 100 };
+}
+const reais = (v) => `${fmtBRL(v)} (${porExtensoReais(v)})`;
+function frasePlano(c, p) {
+  const meio = MEIOS[p.meio] || MEIOS.pix_boleto;
+  const nExt = `${c.N} (${feminino(inteiro(c.N))})`;
+  const iguais = c.parcela === c.ultima;
+  const parcelas = c.N === 1
+    ? `em 1 (uma) parcela de ${reais(c.ultima)}`
+    : iguais ? `em ${nExt} parcelas mensais e sucessivas de ${reais(c.parcela)}`
+             : `em ${nExt} parcelas mensais e sucessivas, sendo ${c.N - 1 === 1 ? "a primeira" : `as ${feminino(inteiro(c.N - 1))} primeiras`} de ${reais(c.parcela)} e a última de ${reais(c.ultima)}`;
+  let venc;
+  if (p.venc === "ato" && !c.entrada) venc = c.N === 1 ? "com vencimento no ato da contratação" : "vencendo-se a primeira no ato da contratação e as demais no mesmo dia dos meses subsequentes";
+  else venc = c.N === 1 ? "com vencimento em 30 (trinta) dias após a contratação" : "vencendo-se a primeira em 30 (trinta) dias após a contratação e as demais no mesmo dia dos meses subsequentes";
+  if (p.venc === "dia" && parseInt(p.dia, 10) >= 1) venc = `com vencimento no dia ${parseInt(p.dia, 10)} de cada mês, a partir do mês seguinte ao da contratação`;
+  const ent = c.entrada ? `entrada de ${reais(c.entrada)}, no ato da contratação, e saldo de ${reais(c.saldo)} ` : "";
+  return `${ent}${parcelas}, ${meio}, ${venc}.`;
+}
+
+function textoPagamento(h, nEtapas, ets = []) {
   const p = h.pagamento || {};
+  if (p.tipo === "parcelado" || p.tipo === "mensal") {
+    const c = calcParcelas(ets[0]?.v, p);
+    if (!c) return "[confira o valor da entrada: ela precisa ser menor que o valor dos honorários]";
+    const suj = nEtapas > 1 ? `os honorários da ${(ets[0].titulo || "1ª etapa").replace(/\s*[–-].*$/, "").toLowerCase()}` : "os honorários";
+    let t = `${suj} poderão ser pagos ${c.entrada ? "com " : ""}${frasePlano(c, p)}`;
+    if (nEtapas > 1) t += " Os honorários das demais etapas serão pagos à vista, via PIX, na data em que se tornarem devidos.";
+    return t;
+  }
   if (p.tipo === "personalizado") return tokens(p.texto || "").trim();
   const N = Math.max(1, parseInt(p.parcelas, 10) || 1);
   const vezes = `${N} (${feminino(inteiro(N))}) ${N === 1 ? "vez" : "vezes"}`;
@@ -187,8 +222,10 @@ function blocosInvestimento() {
     B.push({ tipo: "t", txt: tituloSv(sv, i), keep: true });
     if (!ets.length && !ex) { B.push({ tipo: "p", txt: "[preencha o valor dos honorários]", ph: true }); return; }
     if (ets.length > 1) B.push({ tipo: "p", txt: `Os honorários serão divididos em ${feminino(inteiro(ets.length))} etapas${ex ? ", além de eventual remuneração vinculada ao resultado econômico obtido" : ""}.` });
-    ets.forEach((e) => {
-      const quando = tokens(e.quando || "").trim().replace(/[.;,]\s*$/, "");
+    ets.forEach((e, k) => {
+      let quando = tokens(e.quando || "").trim().replace(/[.;,]\s*$/, "");
+      // com entrada/parcelas, "devidos no ato da contratação" contradiz o parcelamento
+      if (k === 0 && ["parcelado", "mensal"].includes(h.pagamento?.tipo)) quando = quando.replace(/^devidos no ato da contratação,?\s*/i, "");
       const valor = `${fmtBRL(e.v)} (${porExtensoReais(e.v)})${quando ? ", " + quando : ""}.`;
       if (ets.length === 1 && !ex) B.push({ tipo: "p", txt: `**${(e.titulo || "Honorários").trim()}:** ${valor}`, cola: true });
       else { B.push({ tipo: "st", txt: e.titulo || "Honorários", keep: true }); B.push({ tipo: "p", txt: valor, cola: true }); }
@@ -202,7 +239,7 @@ function blocosInvestimento() {
       B.push({ tipo: "p", txt: "Os honorários de êxito serão exigíveis após o efetivo recebimento dos respectivos valores." });
     }
     if (ets.length) {
-      const pag = textoPagamento(h, ets.length);
+      const pag = textoPagamento(h, ets.length, ets);
       if (pag) B.push({ tipo: "p", txt: `**Condições de pagamento:** ${pag}` });
     }
   });
@@ -484,6 +521,20 @@ function estadoVisual(card, sv) {
   const tipo = sv.honorarios.pagamento.tipo;
   card.classList.toggle("pers", tipo === "personalizado");
   card.classList.toggle("semparc", tipo === "avista" || tipo === "personalizado");
+  const plano = tipo === "parcelado" || tipo === "mensal";
+  card.classList.toggle("tem-plano", plano);
+  card.classList.toggle("tem-entrada", tipo === "parcelado");
+  card.classList.toggle("tem-dia", sv.honorarios.pagamento.venc === "dia");
+  card.querySelector(".lbl-parc").textContent = plano ? "Nº de parcelas" : "Até quantas vezes";
+  const res = card.querySelector(".resumo-parc");
+  if (plano) {
+    const ets = etapasValidas(sv.honorarios);
+    const c = calcParcelas(ets[0]?.v, sv.honorarios.pagamento);
+    res.classList.toggle("aviso", !c && ets.length > 0);
+    res.textContent = !ets.length ? "Preencha o valor dos honorários para calcular as parcelas."
+      : !c ? "A entrada precisa ser menor que o valor dos honorários."
+      : `${c.entrada ? `Entrada ${fmtBRL(c.entrada)} + ` : ""}${c.N}× ${fmtBRL(c.parcela)}${c.ultima !== c.parcela ? ` (última ${fmtBRL(c.ultima)})` : ""} = ${fmtBRL(ets[0].v)}${ets.length > 1 ? ` · vale para a ${ets[0].titulo}` : ""}`;
+  }
   card.querySelectorAll(".etapa").forEach((row) => {
     const e = sv.honorarios.etapas[row.dataset.j];
     const v = parseValor(e?.valor);
@@ -598,6 +649,7 @@ function validar() {
     if (!sv.descricao.trim()) return `Escreva a descrição de "${sv.titulo}".`;
     const h = sv.honorarios;
     if (!etapasValidas(h).length && !(h.exito.ativo && parseValor(h.exito.pct) > 0)) return `Preencha o valor dos honorários de "${sv.titulo}".`;
+    if (["parcelado", "mensal"].includes(h.pagamento.tipo) && etapasValidas(h).length && !calcParcelas(etapasValidas(h)[0].v, h.pagamento)) return `Em "${sv.titulo}", a entrada precisa ser menor que o valor dos honorários.`;
     if (h.pagamento.tipo === "personalizado" && etapasValidas(h).length && !h.pagamento.texto.trim()) return `Escreva as condições de pagamento de "${sv.titulo}".`;
   }
   return "";

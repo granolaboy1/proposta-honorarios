@@ -122,14 +122,42 @@
         <select data-k="honorarios.pagamento.tipo">
           <option value="pix_cartao">À vista no PIX ou parcelado no cartão</option>
           <option value="cartao">Parcelado no cartão de crédito</option>
-          <option value="mensal">Parcelas mensais (PIX ou boleto)</option>
+          <option value="parcelado">Entrada + parcelas (com valores)</option>
+          <option value="mensal">Parcelas mensais, sem entrada (com valores)</option>
           <option value="avista">À vista (PIX ou transferência)</option>
           <option value="personalizado">Escrever do meu jeito</option>
         </select>
       </label>
-      <label class="campo curto parc">Até quantas vezes
+      <label class="campo curto parc"><span class="lbl-parc">Até quantas vezes</span>
         <input type="number" min="1" max="36" data-k="honorarios.pagamento.parcelas">
       </label>
+    </div>
+    <div class="parcelamento">
+      <div class="linha">
+        <label class="campo so-entrada">Entrada (R$)
+          <input data-k="honorarios.pagamento.entrada" inputmode="decimal" placeholder="0,00">
+        </label>
+        <label class="campo">Pagas via
+          <select data-k="honorarios.pagamento.meio">
+            <option value="pix_boleto">PIX ou boleto</option>
+            <option value="pix">PIX</option>
+            <option value="boleto">Boleto bancário</option>
+            <option value="cartao">Cartão de crédito</option>
+            <option value="transferencia">Transferência bancária</option>
+          </select>
+        </label>
+      </div>
+      <label class="campo">Vencimento da 1ª parcela
+        <select data-k="honorarios.pagamento.venc">
+          <option value="30">30 dias após a contratação</option>
+          <option value="ato">No ato da contratação</option>
+          <option value="dia">Todo dia… (escolher)</option>
+        </select>
+      </label>
+      <label class="campo curto so-dia">Dia do mês
+        <input type="number" min="1" max="31" data-k="honorarios.pagamento.dia" placeholder="10">
+      </label>
+      <small class="resumo-parc"></small>
     </div>
     <label class="campo pag-texto">Condições de pagamento (texto livre)
       <textarea data-k="honorarios.pagamento.texto" rows="2" placeholder="ex.: entrada de R$ 1.000,00 no ato da contratação e saldo em 5 parcelas mensais via PIX."></textarea>

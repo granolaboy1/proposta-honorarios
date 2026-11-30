@@ -69,6 +69,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--ouro); outl
 .pag-texto { display: none; }
 .servico.pers .pag-texto { display: flex; }
 .servico.semparc .parc { visibility: hidden; }
+.parcelamento { display: none; background: #faf8f4; border-radius: 8px; padding: 10px 10px 8px; margin: -4px 0 12px; }
+.servico.tem-plano .parcelamento { display: block; }
+.so-entrada, .so-dia { display: none; }
+.servico.tem-entrada .so-entrada, .servico.tem-dia .so-dia { display: flex; }
+.resumo-parc { display: block; font-weight: 600 !important; color: var(--grafite-2) !important; }
+.resumo-parc.aviso { color: #b42318 !important; }
 .ia { background: #f4f1ea; border-radius: 8px; padding: 8px 12px; margin: -2px 0 14px; }
 .ia summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--grafite-2); }
 .ia[open] summary { margin-bottom: 10px; }
