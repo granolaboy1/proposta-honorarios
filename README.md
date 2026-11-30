@@ -11,5 +11,6 @@ Todos os serviços, descrições e honorários padrão ficam em `servicos.js`. E
 
 ## Arquivos
 - `index.html`, `style.css`, `app.js`: o site
-- `assets/`: fundos das páginas, tirados da proposta original
-- `vendor/`: html2canvas e jsPDF (geram o PDF no navegador)
+- `assets/modelo.pdf`: modelo sem dados do cliente. Preserva os textos, as fontes incorporadas e as fotografias da proposta original.
+- `assets/tipografia.js`: mapa dos caracteres presentes nos subconjuntos das fontes do modelo.
+- `vendor/pdf-lib.min.js`: gera o PDF diretamente, sem converter páginas em imagens. A prévia exibe o próprio PDF.

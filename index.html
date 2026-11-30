@@ -63,11 +63,10 @@
 
   <section class="previa">
     <div class="previa-topo">Prévia <span id="nPag"></span></div>
-    <div id="paginas"></div>
+    <iframe id="frame" title="Prévia do PDF"></iframe>
   </section>
 </main>
 
-<div id="palco" aria-hidden="true"></div>
 
 <template id="tplServico">
   <article class="servico">
@@ -102,25 +101,25 @@
     <button class="btn link" data-acao="addEtapa" type="button">+ adicionar etapa</button>
 
     <div class="exito">
-      <label class="chk"><input type="checkbox" data-k="exito.ativo"> Honorários de êxito</label>
+      <label class="chk"><input type="checkbox" data-k="honorarios.exito.ativo"> Honorários de êxito</label>
       <div class="exito-campos">
         <div class="linha">
           <label class="campo curto">Percentual
-            <span class="sufixo"><input type="number" min="1" max="100" data-k="exito.pct"><i>%</i></span>
+            <span class="sufixo"><input type="number" min="1" max="100" data-k="honorarios.exito.pct"><i>%</i></span>
           </label>
           <label class="campo">Sobre o quê
-            <input data-k="exito.base">
+            <input data-k="honorarios.exito.base">
           </label>
         </div>
         <label class="campo">Tópicos (um por linha, opcional)
-          <textarea data-k="exito.itens" rows="2"></textarea>
+          <textarea data-k="honorarios.exito.itens" rows="2"></textarea>
         </label>
       </div>
     </div>
 
     <div class="linha">
       <label class="campo">Forma de pagamento
-        <select data-k="pagamento.tipo">
+        <select data-k="honorarios.pagamento.tipo">
           <option value="pix_cartao">À vista no PIX ou parcelado no cartão</option>
           <option value="cartao">Parcelado no cartão de crédito</option>
           <option value="mensal">Parcelas mensais (PIX ou boleto)</option>
@@ -129,11 +128,11 @@
         </select>
       </label>
       <label class="campo curto parc">Até quantas vezes
-        <input type="number" min="1" max="36" data-k="pagamento.parcelas">
+        <input type="number" min="1" max="36" data-k="honorarios.pagamento.parcelas">
       </label>
     </div>
     <label class="campo pag-texto">Condições de pagamento (texto livre)
-      <textarea data-k="pagamento.texto" rows="2" placeholder="ex.: entrada de R$ 1.000,00 no ato da contratação e saldo em 5 parcelas mensais via PIX."></textarea>
+      <textarea data-k="honorarios.pagamento.texto" rows="2" placeholder="ex.: entrada de R$ 1.000,00 no ato da contratação e saldo em 5 parcelas mensais via PIX."></textarea>
     </label>
   </article>
 </template>
@@ -156,8 +155,8 @@
   </div>
 </template>
 
-<script src="vendor/html2canvas.min.js"></script>
-<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="assets/tipografia.js"></script>
 <script src="servicos.js"></script>
 <script src="app.js"></script>
 </body>

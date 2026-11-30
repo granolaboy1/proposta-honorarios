@@ -79,40 +79,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--ouro); outl
 .status.erro { color: #b42318; font-weight: 600; }
 
 /* prévia */
-.folha { margin: 0 auto 18px; box-shadow: 0 4px 18px rgba(0,0,0,.18); background: #fff; overflow: hidden; }
-.folha > .page { transform-origin: 0 0; }
-#palco { position: fixed; left: -10000px; top: 0; }
-
-/* ───── páginas do PDF (1 px = 1 pt do PDF original) ───── */
-.page { position: relative; width: 595.5px; height: 842.25px; overflow: hidden; background: #fff no-repeat 0 0 / 100% 100%; color: #2e333d; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-.page .pnum { position: absolute; left: 555px; top: 807px; width: 40.5px; height: 35px; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 9px Montserrat, sans-serif; }
-.page .saud { position: absolute; left: 232px; right: 34px; top: 212px; font-weight: 700; font-size: 18px; line-height: 22px; letter-spacing: 1.1px; }
-.page .flow { position: absolute; left: 60px; width: 476px; display: flow-root; font-size: 12.7px; line-height: 16.2px; letter-spacing: .3px; }
-.page .flow p { margin: 0 0 16.2px; text-align: justify; }
-.page .flow p.cont { text-align-last: justify; }
-.page .flow .t { font-weight: 700; margin: 0 0 15px; }
-.page .flow .t.sep { margin-top: 32px; }
-.page .flow .li { position: relative; padding-left: 20px; margin: 0 0 4px; text-align: justify; }
-.page .flow .li.ult { margin-bottom: 16.2px; }
-.page .flow .li > b { position: absolute; left: 6px; top: 0; font-weight: 400; }
-.page .flow .bar { height: 33px; background: #efeeec; display: flex; align-items: center; justify-content: center; font: 700 20px/1 Montserrat, sans-serif; color: #444; letter-spacing: 1.5px; margin: 28px 0 28px; }
-.page .flow > :first-child { margin-top: 0; }
-.page .flow .ph { color: #b42318; font-style: italic; }
-
-.page .bar2 { position: absolute; left: 57px; top: 225px; width: 482px; height: 32px; background: #efeeec; display: flex; align-items: center; justify-content: flex-end; padding-right: 2px; font: 700 24.2px/1 Montserrat, sans-serif; color: #2e333d; letter-spacing: .4px; }
-.page .caixa { position: absolute; left: 60px; top: 279px; width: 476px; background: #eeeeee; border-radius: 12px; padding: 13px 11px 1px; }
-.page .caixa .flow { position: static; width: auto; line-height: 17.3px; }
-.page .caixa .flow p { margin-bottom: 17.3px; }
-.page .caixa .flow .t { margin-bottom: 2px; }
-.page .caixa .flow .t.sep { margin-top: 0; }
-.page .caixa .flow .st { margin: 0; font-weight: 700; }
-.page .caixa .flow .li.ult { margin-bottom: 17.3px; }
-
-.page .data { position: absolute; left: 63px; top: 240.5px; font-size: 13.5px; line-height: 16px; letter-spacing: .2px; }
+#frame { width: 100%; height: calc(100vh - 120px); border: 0; border-radius: 6px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
 
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }
   .painel, .previa { max-height: none; }
+  #frame { height: 80vh; }
   .painel { border-right: 0; padding-bottom: 30px; }
   .topo-t { display: none; }
 }

@@ -2,14 +2,7 @@
    Nada é salvo: tudo roda no navegador e some ao fechar a página. */
 
 const $ = (s, el = document) => el.querySelector(s);
-const PAG = { w: 595.5, h: 842.25 };
-const BG = {
-  capa: "assets/bg-capa.jpg",
-  quem: "assets/bg-quem-somos.jpg",
-  texto: "assets/bg-texto.jpg",
-  caixa: "assets/bg-invest.jpg",
-  validade: "assets/bg-validade.jpg",
-};
+const PAG_H = 842.25;
 
 /* ───────────────────────── números por extenso ───────────────────────── */
 const UN = ["zero","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"];
@@ -65,7 +58,6 @@ function parseValor(txt) {
 }
 const fmtBRL = (v) => "R$\u00a0" + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ROMANOS = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /* ───────────────────────── estado ───────────────────────── */
 const hoje = new Date();
@@ -121,56 +113,46 @@ function novoServico(id) {
   };
 }
 
-/* ───────────────────────── montagem do conteúdo ───────────────────────── */
-// Transforma o texto do campo em blocos: parágrafos e tópicos
+/* ───────────────────────── conteúdo ─────────────────────────
+   Blocos: { tipo: "p" | "li" | "t" | "st", txt, sep?, keep?, ph? }
+   Dentro de txt, **trecho** sai em negrito. */
 function textoParaBlocos(txt) {
   const blocos = [];
   const paras = tokens(txt).replace(/\r/g, "").split(/\n\s*\n/);
   for (const para of paras) {
     const linhas = para.split("\n").map((l) => l.trim()).filter(Boolean);
     let buf = [];
-    const flush = () => { if (buf.length) { blocos.push({ tipo: "p", html: esc(buf.join(" ")) }); buf = []; } };
+    const flush = () => { if (buf.length) { blocos.push({ tipo: "p", txt: buf.join(" ") }); buf = []; } };
     linhas.forEach((l) => {
-      if (/^[-•*]\s+/.test(l)) { flush(); blocos.push({ tipo: "li", html: esc(l.replace(/^[-•*]\s+/, "")) }); }
+      if (/^[-•*]\s+/.test(l)) { flush(); blocos.push({ tipo: "li", txt: l.replace(/^[-•*]\s+/, "") }); }
       else buf.push(l);
     });
     flush();
   }
-  // marca o último tópico de cada lista
-  blocos.forEach((b, i) => { if (b.tipo === "li" && blocos[i + 1]?.tipo !== "li") b.ult = true; });
   return blocos;
 }
 
 function nomeCliente() { return state.nome.trim() || "[nome do cliente]"; }
+const tituloSv = (sv, i) => (state.servicos.length > 1 ? ROMANOS[i] + " – " : "") + (sv.titulo.trim() || "[nome do serviço]");
 
-function blocosCarta() {
+function blocosAbertura() {
   const n = state.servicos.length;
-  const B = [
-    { tipo: "p", html: "Em continuidade ao diálogo mantido anteriormente, encaminhamos nossa proposta de serviços de advocacia." },
-    { tipo: "p", html: "Desde já queremos agradecer pela confiança em nosso trabalho, buscaremos aliar nossa experiência e qualificação, pautados na ética e eficiência, para garantir que os melhores meios sejam utilizados para os fins almejados, conforme condições abaixo." },
-    { tipo: "bar", html: "DESCRIÇÃO DOS SERVIÇOS" },
-  ];
-  let abertura = state.abertura.trim();
-  if (abertura) {
-    B.push(...textoParaBlocos(abertura));
-  } else if (n <= 1) {
+  if (state.abertura.trim()) return textoParaBlocos(state.abertura);
+  if (n <= 1) {
     const obj = state.servicos[0]?.objeto?.trim();
-    B.push({ tipo: "p", html: `A presente proposta tem por objeto a prestação de serviços advocatícios destinados à representação e defesa dos interesses de ${esc(nomeCliente())}${obj ? ", " + esc(tokens(obj)) : ""}, conforme descrito a seguir.` });
-  } else {
-    B.push({ tipo: "p", html: `A presente proposta tem por objeto a prestação de serviços advocatícios destinados à representação e defesa dos interesses de ${esc(nomeCliente())}, compreendendo ${feminino(inteiro(n))} medidas distintas e independentes, que poderão ser contratadas individualmente ou em conjunto.` });
+    return [{ tipo: "p", txt: `A presente proposta tem por objeto a prestação de serviços advocatícios destinados à representação e defesa dos interesses de ${nomeCliente()}${obj ? ", " + tokens(obj) : ""}, conforme descrito a seguir.` }];
   }
-  return B;
+  return [{ tipo: "p", txt: `A presente proposta tem por objeto a prestação de serviços advocatícios destinados à representação e defesa dos interesses de ${nomeCliente()}, compreendendo ${feminino(inteiro(n))} medidas distintas e independentes, que poderão ser contratadas individualmente ou em conjunto.` }];
 }
 
 function blocosServicos() {
-  const n = state.servicos.length;
-  const B = [{ tipo: "bar", html: "DESCRIÇÃO DOS SERVIÇOS", keep: true }];
+  const B = [];
   state.servicos.forEach((sv, i) => {
-    const tit = (n > 1 ? ROMANOS[i] + " – " : "") + (sv.titulo.trim() || "[nome do serviço]");
-    B.push({ tipo: "t", html: esc(tit), sep: i > 0, keep: true });
+    B.push({ tipo: "t", txt: tituloSv(sv, i), sep: i > 0, keep: true });
     const desc = textoParaBlocos(sv.descricao);
-    B.push(...(desc.length ? desc : [{ tipo: "p", html: '<span class="ph">[escreva a descrição do serviço]</span>' }]));
+    B.push(...(desc.length ? desc : [{ tipo: "p", txt: "[escreva a descrição do serviço]", ph: true }]));
   });
+  if (!B.length) B.push({ tipo: "p", txt: "[escolha um serviço]", ph: true });
   return B;
 }
 
@@ -180,7 +162,7 @@ function etapasValidas(h) {
 
 function textoPagamento(h, nEtapas) {
   const p = h.pagamento || {};
-  if (p.tipo === "personalizado") return esc(tokens(p.texto || "").trim());
+  if (p.tipo === "personalizado") return tokens(p.texto || "").trim();
   const N = Math.max(1, parseInt(p.parcelas, 10) || 1);
   const vezes = `${N} (${feminino(inteiro(N))}) ${N === 1 ? "vez" : "vezes"}`;
   const indiv = nEtapas > 1 ? ", individualmente," : "";
@@ -197,196 +179,262 @@ function textoPagamento(h, nEtapas) {
 function blocosInvestimento() {
   const n = state.servicos.length;
   const B = [];
-  if (n > 1) B.push({ tipo: "p", html: "Os honorários profissionais serão estabelecidos individualmente para cada uma das medidas, permitindo a escolha dos serviços a serem contratados, de acordo com as necessidades e prioridades do caso." });
+  if (n > 1) B.push({ tipo: "p", txt: "Os honorários profissionais serão estabelecidos individualmente para cada uma das medidas, permitindo a escolha dos serviços a serem contratados, de acordo com as necessidades e prioridades do caso." });
   state.servicos.forEach((sv, i) => {
     const h = sv.honorarios;
     const ets = etapasValidas(h);
     const ex = h.exito?.ativo && parseValor(h.exito.pct) > 0;
-    const tit = (n > 1 ? ROMANOS[i] + " – " : "") + (sv.titulo.trim() || "[nome do serviço]");
-    B.push({ tipo: "t", html: esc(tit), keep: true });
-    if (!ets.length && !ex) {
-      B.push({ tipo: "p", html: '<span class="ph">[preencha o valor dos honorários]</span>' });
-      return;
-    }
-    if (ets.length > 1) {
-      B.push({ tipo: "p", html: `Os honorários serão divididos em ${feminino(inteiro(ets.length))} etapas${ex ? ", além de eventual remuneração vinculada ao resultado econômico obtido" : ""}.` });
-    }
+    B.push({ tipo: "t", txt: tituloSv(sv, i), keep: true });
+    if (!ets.length && !ex) { B.push({ tipo: "p", txt: "[preencha o valor dos honorários]", ph: true }); return; }
+    if (ets.length > 1) B.push({ tipo: "p", txt: `Os honorários serão divididos em ${feminino(inteiro(ets.length))} etapas${ex ? ", além de eventual remuneração vinculada ao resultado econômico obtido" : ""}.` });
     ets.forEach((e) => {
-      const quando = tokens(e.quando || "").trim().replace(/[.;]\s*$/, "");
-      const valor = `${fmtBRL(e.v)} (${porExtensoReais(e.v)})${quando ? ", " + esc(quando) : ""}.`;
-      if (ets.length === 1 && !ex) {
-        B.push({ tipo: "p", html: `<b>${esc(e.titulo || "Honorários")}:</b> ${valor}` });
-      } else {
-        B.push({ tipo: "st", html: esc(e.titulo || "Honorários"), keep: true });
-        B.push({ tipo: "p", html: valor });
-      }
+      const quando = tokens(e.quando || "").trim().replace(/[.;,]\s*$/, "");
+      const valor = `${fmtBRL(e.v)} (${porExtensoReais(e.v)})${quando ? ", " + quando : ""}.`;
+      if (ets.length === 1 && !ex) B.push({ tipo: "p", txt: `**${(e.titulo || "Honorários").trim()}:** ${valor}`, cola: true });
+      else { B.push({ tipo: "st", txt: e.titulo || "Honorários", keep: true }); B.push({ tipo: "p", txt: valor, cola: true }); }
     });
     if (ex) {
       const pct = parseValor(h.exito.pct);
-      const pctTxt = `${String(pct).replace(".", ",")}% (${inteiro(Math.round(pct))} por cento)`;
       const itens = (h.exito.itens || "").split("\n").map((l) => l.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
-      B.push({ tipo: "st", html: "Honorários de êxito", keep: true });
-      B.push({ tipo: "p", html: `${ets.length ? "Além dos valores anteriores, serão devidos" : "Serão devidos"} honorários correspondentes a ${pctTxt} ${esc(tokens(h.exito.base || "").trim())}`, keep: itens.length > 0 });
-      itens.forEach((it, k) => B.push({ tipo: "li", html: esc(tokens(it)), ult: k === itens.length - 1 }));
-      B.push({ tipo: "p", html: "Os honorários de êxito serão exigíveis após o efetivo recebimento dos respectivos valores." });
+      B.push({ tipo: "st", txt: "Honorários de êxito", keep: true });
+      B.push({ tipo: "p", txt: `${ets.length ? "Além dos valores anteriores, serão devidos" : "Serão devidos"} honorários correspondentes a ${String(pct).replace(".", ",")}% (${inteiro(Math.round(pct))} por cento) ${tokens(h.exito.base || "").trim()}`, cola: true, keep: itens.length > 0 });
+      itens.forEach((it) => B.push({ tipo: "li", txt: tokens(it) }));
+      B.push({ tipo: "p", txt: "Os honorários de êxito serão exigíveis após o efetivo recebimento dos respectivos valores." });
     }
     if (ets.length) {
       const pag = textoPagamento(h, ets.length);
-      if (pag) B.push({ tipo: "p", html: `<b>Condições de pagamento:</b> ${pag}` });
+      if (pag) B.push({ tipo: "p", txt: `**Condições de pagamento:** ${pag}` });
     }
   });
+  if (!B.length) B.push({ tipo: "p", txt: "[escolha um serviço]", ph: true });
   return B;
 }
 
 function blocosCondicoes() {
   const n = state.servicos.length;
   const B = [];
-  if (n > 1) B.push({ tipo: "p", html: `As ${feminino(inteiro(n))} medidas constituem serviços independentes, podendo ser contratadas separadamente ou em conjunto, sem obrigatoriedade de contratação integral.` });
-  B.push({ tipo: "p", html: `Os honorários profissionais não incluem custas judiciais, emolumentos, despesas com certidões, perícias ou outros gastos necessários à tramitação ${n > 1 ? "dos processos" : "do processo"}, que serão de responsabilidade ${tokens("{do_contratante}")}, mediante prévia comunicação.` });
-  B.push({ tipo: "p", html: "A contratação dos serviços não implica garantia de resultado, uma vez que as decisões judiciais dependem da análise das provas, dos requisitos legais e do entendimento dos órgãos julgadores." });
-  B.push({ tipo: "p", html: "Eventuais recursos às instâncias superiores e procedimentos autônomos de cumprimento de sentença poderão ser objeto de contratação específica, quando necessários." });
+  if (n > 1) B.push({ tipo: "p", txt: `As ${feminino(inteiro(n))} medidas constituem serviços independentes, podendo ser contratadas separadamente ou em conjunto, sem obrigatoriedade de contratação integral.` });
+  B.push({ tipo: "p", txt: `Os honorários profissionais não incluem custas judiciais, emolumentos, despesas com certidões, perícias ou outros gastos necessários à tramitação ${n > 1 ? "dos processos" : "do processo"}, que serão de responsabilidade ${tokens("{do_contratante}")}, mediante prévia comunicação.` });
+  B.push({ tipo: "p", txt: "A contratação dos serviços não implica garantia de resultado, uma vez que as decisões judiciais dependem da análise das provas, dos requisitos legais e do entendimento dos órgãos julgadores." });
+  B.push({ tipo: "p", txt: "Eventuais recursos às instâncias superiores e procedimentos autônomos de cumprimento de sentença poderão ser objeto de contratação específica, quando necessários." });
   return B;
 }
 
-/* ───────────────────────── páginas ───────────────────────── */
-function criarPagina(bg) {
-  const pg = document.createElement("div");
-  pg.className = "page";
-  pg.style.backgroundImage = `url("${bg}")`;
-  return pg;
-}
-function pnum(pg) { const s = document.createElement("div"); s.className = "pnum"; pg.appendChild(s); }
-
-function paginaTexto(primeira) {
-  const pg = criarPagina(BG.texto);
-  if (primeira) {
-    const s = document.createElement("div");
-    s.className = "saud";
-    s.textContent = `${saudacao()} ${nomeCliente()}`;
-    pg.appendChild(s);
+/* ───────────────────────── PDF vetorial (pdf-lib) ─────────────────────────
+   O PDF parte de assets/modelo.pdf, que é a proposta original com o texto variável
+   removido. Fotos, logos e títulos são os originais; o texto novo é escrito em
+   Helvetica, no mesmo tamanho, cor e espaçamento medidos no original. */
+const MOD = { capa: 0, quem: 1, carta: 2, serv1: 3, servN: 4, invest: 5, cond: 6, validade: 7 };
+const COR = { r: 0x2e / 255, g: 0x33 / 255, b: 0x3d / 255 };
+const ESTILO = {
+  // medidas tiradas do PDF original (pt)
+  carta: { x: 60, w: 481.7, size: 12.67978, cs: 0.93, lh: 15.8, ini: 537.2, max: 785, ind: 20, bul: 6 },
+  serv:  { x: 60, w: 481.7, size: 12.67978, cs: 0.93, lh: 15.8, ini: 420, iniN: 352, max: 785, ind: 20, bul: 6 },
+  caixa: { x: 71, w: 454.2, size: 12.70229, cs: 0, lh: 17.3, ini: 301.5, max: 762, ind: 22, bul: 9, topo: 279 },
+};
+function gap(est, b, ant) {
+  if (!ant) return 0;
+  if (est === "carta") return 15.8;
+  if (est === "serv") {
+    if (b.tipo === "t") return b.sep ? 31.5 : 15.8;
+    if (ant.tipo === "t") return 15.7;
+    if (b.tipo === "li" && ant.tipo === "li") return 2;
+    return 7.9;
   }
-  const top = primeira ? 325 : 339;
-  const flow = document.createElement("div");
-  flow.className = "flow";
-  flow.style.top = top + "px";
-  pg.appendChild(flow);
-  pnum(pg);
-  return { pg, flow, maxH: 785 - top };
-}
-function paginaCaixa(titulo) {
-  const pg = criarPagina(BG.caixa);
-  const bar = document.createElement("div");
-  bar.className = "bar2";
-  bar.textContent = titulo;
-  const cx = document.createElement("div");
-  cx.className = "caixa";
-  const flow = document.createElement("div");
-  flow.className = "flow";
-  cx.appendChild(flow);
-  pg.append(bar, cx);
-  pnum(pg);
-  return { pg, flow, maxH: 783 - 279 - 14 };
+  // caixa: igual ao original (linha em branco entre parágrafos, nada depois dos títulos)
+  if (ant.tipo === "t" || ant.tipo === "st") return 0;
+  if (b.tipo === "li") return 0;
+  if (b.cola && ant.tipo !== "li") return 0;
+  return 17.3;
 }
 
-function blocoEl(b) {
-  const el = document.createElement(b.tipo === "bar" ? "div" : b.tipo === "p" ? "p" : "div");
-  if (b.tipo === "li") { el.className = "li" + (b.ult ? " ult" : ""); el.innerHTML = `<b>•</b>${b.html}`; }
-  else if (b.tipo === "t") { el.className = "t" + (b.sep ? " sep" : ""); el.innerHTML = b.html; }
-  else if (b.tipo === "st") { el.className = "st"; el.innerHTML = b.html; }
-  else if (b.tipo === "bar") { el.className = "bar"; el.innerHTML = b.html; }
-  else el.innerHTML = b.html;
-  if (b.keep) el.dataset.keep = "1";
-  return el;
+const WINANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+function limpaTexto(s) {
+  return String(s).replace(/[\t\u2028\u2029]/g, " ").replace(/[\u2010\u2011\u2012]/g, "-").replace(/[\u2032\u2033]/g, "'")
+    .replace(/./gu, (ch) => {
+      const c = ch.codePointAt(0);
+      return (c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || WINANSI_EXTRA.includes(ch) ? ch : "";
+    });
 }
 
-// Distribui os blocos pelas páginas, quebrando parágrafo longo e mantendo título junto do texto
-function fluir(blocos, nova, palco) {
-  const paginas = [];
-  let cur = nova(true);
-  palco.appendChild(cur.pg);
-  paginas.push(cur.pg);
-  const cabe = () => cur.flow.offsetHeight <= cur.maxH + 0.5;
-  const virar = () => {
-    const ant = cur;
-    cur = nova(false);
-    palco.appendChild(cur.pg);
-    paginas.push(cur.pg);
-    // leva junto títulos que ficariam sozinhos no pé da página anterior
-    const presos = [];
-    while (ant.flow.lastElementChild?.dataset.keep && ant.flow.children.length > 1) presos.unshift(ant.flow.lastElementChild);
-    presos.forEach((e) => cur.flow.appendChild(e));
-  };
-  for (const b of blocos) {
-    let el = blocoEl(b);
-    cur.flow.appendChild(el);
-    if (cabe()) continue;
-    cur.flow.removeChild(el);
-    if (b.tipo === "p" && !b.html.includes("<span")) {
-      const palavras = b.html.split(" ");
-      let lo = 0, hi = palavras.length - 1, melhor = 0;
-      const teste = blocoEl({ ...b, html: "" });
-      teste.classList.add("cont");
-      cur.flow.appendChild(teste);
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        teste.innerHTML = palavras.slice(0, mid).join(" ");
-        if (cabe()) { melhor = mid; lo = mid + 1; } else hi = mid - 1;
-      }
-      if (melhor >= 12) {
-        teste.innerHTML = palavras.slice(0, melhor).join(" ");
-        delete teste.dataset.keep;
-        virar();
-        el = blocoEl({ ...b, html: palavras.slice(melhor).join(" ") });
-        cur.flow.appendChild(el);
-        continue;
-      }
-      cur.flow.removeChild(teste);
-    }
-    virar();
-    cur.flow.appendChild(el);
+function quebrar(b, st, F) {
+  const negritoTudo = b.tipo === "t" || b.tipo === "st";
+  const palavras = [];
+  limpaTexto(b.txt).split("**").forEach((trecho, k) => {
+    const bold = negritoTudo || k % 2 === 1;
+    trecho.split(/\s+/).filter(Boolean).forEach((t) => palavras.push({ t, bold }));
+  });
+  const larg = (p) => (p.bold ? F.b : F.r).widthOfTextAtSize(p.t, st.size) + st.cs * p.t.length;
+  const esp = F.r.widthOfTextAtSize(" ", st.size) + st.cs;
+  const ind = b.tipo === "li" ? st.ind : 0;
+  const max = st.w - ind;
+  const linhas = [];
+  let cur = [], w = 0;
+  for (const p of palavras) {
+    p.w = larg(p);
+    if (cur.length && w + esp + p.w > max) { linhas.push({ ps: cur, w }); cur = []; w = 0; }
+    w += (cur.length ? esp : 0) + p.w;
+    cur.push(p);
   }
-  return paginas;
+  if (cur.length) linhas.push({ ps: cur, w });
+  linhas.forEach((l, i) => { l.just = i < linhas.length - 1 && !negritoTudo; l.ind = ind; l.max = max; l.esp = esp; l.bullet = b.tipo === "li" && i === 0; l.ph = b.ph; });
+  return linhas;
 }
 
-function montarDocumento(palco) {
-  palco.innerHTML = "";
+// Distribui os blocos em páginas. Devolve [{ linhas:[{...linha, y}], ultimoY }]
+function paginar(blocos, est, F, iniPrimeira, iniDemais) {
+  const st = ESTILO[est];
   const pags = [];
-  const capa = criarPagina(BG.capa); palco.appendChild(capa); pags.push(capa);
-  const quem = criarPagina(BG.quem); palco.appendChild(quem); pags.push(quem);
-  pags.push(...fluir(blocosCarta(), paginaTexto, palco));
-  pags.push(...fluir(blocosServicos(), () => paginaTexto(false), palco));
-  pags.push(...fluir(blocosInvestimento(), () => paginaCaixa("INVESTIMENTO"), palco));
-  pags.push(...fluir(blocosCondicoes(), () => paginaCaixa("CONDIÇÕES GERAIS"), palco));
-  const val = criarPagina(BG.validade);
-  const d = document.createElement("div"); d.className = "data"; d.textContent = dataExtenso();
-  val.appendChild(d); pnum(val);
-  palco.appendChild(val); pags.push(val);
-  pags.forEach((p, i) => { const n = p.querySelector(".pnum"); if (n) n.textContent = i + 1; });
+  let pg = null, y = 0, ant = null;
+  const nova = () => { pg = { linhas: [], ultimoY: 0 }; pags.push(pg); y = null; ant = null; };
+  nova();
+  const ini = () => (pags.length === 1 ? iniPrimeira : iniDemais);
+  const lin = blocos.map((b) => quebrar(b, st, F));
+  blocos.forEach((b, i) => {
+    const ls = lin[i];
+    const g = gap(est, b, ant);
+    // título (keep) precisa caber com pelo menos 2 linhas do bloco seguinte
+    let precisa = ls.length * st.lh;
+    if (b.keep && lin[i + 1]) precisa = (ls.length + Math.min(2, lin[i + 1].length)) * st.lh + gap(est, blocos[i + 1], b);
+    else precisa = Math.min(2, ls.length) * st.lh;
+    const prox = y === null ? ini() : y + st.lh + g;
+    if (y !== null && prox - st.lh + precisa > st.max) nova();
+    ls.forEach((l, k) => {
+      let by = y === null ? ini() : y + st.lh + (k === 0 ? g : 0);
+      if (y !== null && by > st.max) { nova(); by = ini(); }
+      pg.linhas.push({ ...l, y: by });
+      y = by;
+    });
+    pg.ultimoY = y;
+    ant = b;
+  });
   return pags;
 }
 
-/* ───────────────────────── prévia ───────────────────────── */
-function atualizarPrevia() {
-  const palco = $("#palco");
-  const pags = montarDocumento(palco);
-  const alvo = $("#paginas");
-  const largura = Math.min(alvo.clientWidth || 600, 700);
-  const esc = largura / PAG.w;
-  alvo.innerHTML = "";
-  pags.forEach((p) => {
-    const f = document.createElement("div");
-    f.className = "folha";
-    f.style.width = largura + "px";
-    f.style.height = PAG.h * esc + "px";
-    p.style.transform = `scale(${esc})`;
-    f.appendChild(p);
-    alvo.appendChild(f);
+function topoPDF(page) { const b=page.getCropBox(); return b.y+b.height; }
+// Cada trecho usa o subconjunto incorporado que contém seus glifos. Só os
+// caracteres ausentes no arquivo original usam a Helvetica padrão do PDF.
+function textoNativo(page, t, x, y, size, estilo, F, cor, cs=0) {
+  const L=PDFLib, metric=estilo==='b'?F.b:F.r;
+  const ops=[L.pushGraphicsState(), L.beginText(), L.setFillingRgbColor(cor.red,cor.green,cor.blue), L.setCharacterSpacing(cs), L.setTextMatrix(1,0,0,1,x,y)];
+  let runs=[];
+  for (const c of t) {
+    const v=TIPOGRAFIA[estilo]?.[c]; const key=v?.[0] || (estilo==='b'?'SuplBold':'SuplRoman');
+    const hex=v?.[1] || metric.encodeText(c).asString();
+    if (runs.length && runs.at(-1).key===key) runs.at(-1).hex+=hex; else runs.push({key,hex});
+  }
+  for (const r of runs) {
+    const name=L.PDFName.of(r.key); page.node.setFontDictionary(name,F.recursos.get(name)||metric.ref);
+    ops.push(L.setFontAndSize(name,size),L.showText(L.PDFHexString.of(r.hex)));
+  }
+  page.pushOperators(...ops,L.endText(),L.popGraphicsState());
+}
+function desenharLinhas(page, linhas, st, F) {
+  const { rgb, setCharacterSpacing } = PDFLib;
+  const cor = rgb(COR.r, COR.g, COR.b), vermelho = rgb(0.75, 0.1, 0.1);
+  page.pushOperators(setCharacterSpacing(st.cs));
+  for (const l of linhas) {
+    const yy = topoPDF(page) - l.y;
+    if (l.bullet) page.drawText("•", { x: st.x + st.bul, y: yy, size: st.size, font: F.r, color: cor });
+    const extra = l.just && l.ps.length > 1 ? (l.max - l.w) / (l.ps.length - 1) : 0;
+    let x = st.x + l.ind;
+    for (const p of l.ps) {
+      textoNativo(page, p.t, x, yy, st.size, p.bold ? "b":"r", F, l.ph ? vermelho : cor, st.cs);
+      x += p.w + l.esp + extra;
+    }
+  }
+  page.pushOperators(setCharacterSpacing(0));
+}
+
+function caixaArredondada(page, topo, base) {
+  const { rgb } = PDFLib;
+  const x = 60, w = 476, h = base - topo, r = 12;
+  const d = `M${r},0 H${w - r} Q${w},0 ${w},${r} V${h - r} Q${w},${h} ${w - r},${h} H${r} Q0,${h} 0,${h - r} V${r} Q0,0 ${r},0 Z`;
+  page.drawSvgPath(d, { x, y: topoPDF(page) - topo, color: rgb(0xee / 255, 0xee / 255, 0xee / 255), borderWidth: 0 });
+}
+
+let modeloBytes = null;
+async function carregarModelo() {
+  if (!modeloBytes) {
+    const r = await fetch("assets/modelo.pdf");
+    if (!r.ok) throw new Error("não encontrei assets/modelo.pdf");
+    modeloBytes = await r.arrayBuffer();
+  }
+  return modeloBytes;
+}
+
+async function montarPDF() {
+  const { PDFDocument, StandardFonts, rgb, setCharacterSpacing } = PDFLib;
+  const modelo = await PDFDocument.load(await carregarModelo());
+  const doc = await PDFDocument.create();
+  const F = { r: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold) };
+
+  // 1) diagrama todas as seções
+  const pCarta = paginar(blocosAbertura(), "carta", F, ESTILO.carta.ini, ESTILO.serv.iniN);
+  const pServ = paginar(blocosServicos(), "serv", F, ESTILO.serv.ini, ESTILO.serv.iniN);
+  const pInv = paginar(blocosInvestimento(), "caixa", F, ESTILO.caixa.ini, ESTILO.caixa.ini);
+  const pCond = paginar(blocosCondicoes(), "caixa", F, ESTILO.caixa.ini, ESTILO.caixa.ini);
+
+  const plano = [
+    { m: MOD.capa }, { m: MOD.quem },
+    ...pCarta.map((p, i) => ({ m: i ? MOD.servN : MOD.carta, linhas: p.linhas, st: ESTILO.carta, saud: !i })),
+    ...pServ.map((p, i) => ({ m: i ? MOD.servN : MOD.serv1, linhas: p.linhas, st: ESTILO.serv })),
+    ...pInv.map((p) => ({ m: MOD.invest, linhas: p.linhas, st: ESTILO.caixa, caixa: p.ultimoY })),
+    ...pCond.map((p) => ({ m: MOD.cond, linhas: p.linhas, st: ESTILO.caixa, caixa: p.ultimoY })),
+    { m: MOD.validade, data: true },
+  ];
+
+  // 2) copia as páginas do modelo numa chamada só (imagens repetidas não duplicam)
+  const copias = await doc.copyPages(modelo, plano.map((p) => p.m));
+  const cor = rgb(COR.r, COR.g, COR.b);
+  F.recursos=copias[0].node.normalizedEntries().Font;
+  copias.forEach((page, i) => {
+    doc.addPage(page);
+    const p = plano[i];
+    if (p.caixa) caixaArredondada(page, ESTILO.caixa.topo, p.caixa + 17);
+    if (p.linhas) desenharLinhas(page, p.linhas, p.st, F);
+    if (p.saud) {
+      const s = { x: 232, w: 330, size: 17.95427, cs: 1.43, lh: 22 };
+      const ls = quebrar({ tipo: "t", txt: `${saudacao()} ${nomeCliente()}` }, s, F).map((l, k) => ({ ...l, y: 229.8 + k * s.lh }));
+      desenharLinhas(page, ls, { ...s, bul: 0 }, F);
+    }
+    if (p.data) {
+      textoNativo(page, limpaTexto(dataExtenso()),62.899,topoPDF(page)-253.0957,13.5426,"r",F,cor);
+    }
+    if (i > 0) {
+      const t = String(i + 1), sz = 9;
+      textoNativo(page,t,579.4-F.r.widthOfTextAtSize(t,sz)/2,topoPDF(page)-825.6,9.00339,"n",F,rgb(1,1,1));
+    }
   });
-  $("#nPag").textContent = `· ${pags.length} páginas`;
-  palco.innerHTML = "";
+  doc.setTitle(`Proposta de honorários - ${state.nome.trim() || "cliente"}`);
+  doc.setAuthor("Marchetti & Miranda Advogados Associados");
+  doc.setProducer("Marchetti & Miranda");
+  doc.setCreator("Gerador de proposta de honorários");
+  return { bytes: await doc.save(), paginas: plano.length };
+}
+
+/* ───────────────────────── prévia ───────────────────────── */
+let urlPrevia = null, gerando = false, pendente = false;
+async function atualizarPrevia() {
+  if (gerando) { pendente = true; return; }
+  gerando = true;
+  try {
+    const { bytes, paginas } = await montarPDF();
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    $("#frame").src = url + "#view=FitH&toolbar=0&navpanes=0";
+    if (urlPrevia) setTimeout(((u) => () => URL.revokeObjectURL(u))(urlPrevia), 3000);
+    urlPrevia = url;
+    $("#nPag").textContent = `· ${paginas} páginas`;
+  } catch (e) {
+    console.error(e);
+    $("#nPag").textContent = "· erro ao montar a prévia: " + e.message;
+  } finally {
+    gerando = false;
+    if (pendente) { pendente = false; atualizarPrevia(); }
+  }
 }
 let tPrev;
-const agendarPrevia = () => { clearTimeout(tPrev); tPrev = setTimeout(atualizarPrevia, 250); };
+const agendarPrevia = () => { clearTimeout(tPrev); tPrev = setTimeout(atualizarPrevia, 700); };
 
 /* ───────────────────────── formulário ───────────────────────── */
 function preencherCatalogo() {
@@ -510,8 +558,6 @@ function ligarEventos() {
   });
 
   $("#btnPdf").addEventListener("click", gerarPDF);
-  let tRes;
-  window.addEventListener("resize", () => { clearTimeout(tRes); tRes = setTimeout(atualizarPrevia, 150); });
 }
 
 /* ───────────────────────── ChatGPT ───────────────────────── */
@@ -564,23 +610,15 @@ async function gerarPDF() {
   if (erro) { st.textContent = erro; return; }
   const btn = $("#btnPdf");
   btn.disabled = true;
+  st.textContent = "Gerando…";
   try {
-    await document.fonts.ready;
-    const palco = $("#palco");
-    const pags = montarDocumento(palco);
-    await Promise.all(Object.values(BG).map((src) => new Promise((ok) => { const im = new Image(); im.onload = im.onerror = ok; im.src = src; })));
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: "pt", format: [PAG.w, PAG.h], compress: true });
-    for (let i = 0; i < pags.length; i++) {
-      st.textContent = `Gerando página ${i + 1} de ${pags.length}…`;
-      const canvas = await html2canvas(pags[i], { scale: 3, useCORS: true, backgroundColor: "#ffffff", logging: false, width: PAG.w, height: PAG.h, windowWidth: 1200 });
-      if (i) pdf.addPage([PAG.w, PAG.h]);
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, PAG.w, PAG.h, undefined, "FAST");
-    }
-    palco.innerHTML = "";
-    pdf.setProperties({ title: `Proposta de honorários - ${state.nome.trim()}`, author: "Marchetti & Miranda Advogados Associados" });
+    const { bytes } = await montarPDF();
     const nomeArq = `Proposta honorários - ${state.nome.trim().replace(/[\\/:*?"<>|]/g, "")}.pdf`;
-    pdf.save(nomeArq);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    a.download = nomeArq;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     st.textContent = `Pronto: "${nomeArq}" foi baixado.`;
   } catch (e) {
     console.error(e);
@@ -595,5 +633,4 @@ async function gerarPDF() {
 preencherCatalogo();
 ligarEventos();
 renderServicos();
-document.fonts.ready.then(atualizarPrevia);
 atualizarPrevia();
